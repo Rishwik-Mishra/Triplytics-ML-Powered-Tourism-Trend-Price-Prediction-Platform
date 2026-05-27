@@ -160,6 +160,14 @@ def show_flight_predictor():
         days_left = st.number_input('Days Left Until Departure', min_value=1, max_value=50, step=1, value=15, key='flight_days')
 
     st.divider()
+    st.subheader("🔥 Dynamic Demand Simulation (Surge Pricing)")
+    surge_col1, surge_col2 = st.columns(2)
+    with surge_col1:
+        enable_flight_surge = st.checkbox("Enable Surge Pricing Mode", value=False, key="flight_surge_cb")
+    with surge_col2:
+        flight_active_users = st.slider("Active Users Booking This Route", min_value=10, max_value=1000, value=120, step=10, key="flight_active_users")
+
+    st.divider()
     if st.button('Predict Flight Price', type="primary", use_container_width=True):
         if flight_model is None or flight_scaler is None:
             st.error("Flight model is not loaded. Please check file paths.")
@@ -191,10 +199,21 @@ def show_flight_predictor():
             
             # 4. Make the prediction
             prediction = flight_model.predict(input_scaled_df)
-            predicted_price = np.round(prediction[0], 2)
+            base_price = prediction[0]
+            
+            # --- SURGE PRICING LOGIC ---
+            surge_multiplier = 1.0
+            if enable_flight_surge:
+                # Non-linear surge increase based on active users
+                surge_multiplier += (flight_active_users / 100) * 0.045
+            
+            predicted_price = np.round(base_price * surge_multiplier, 2)
 
             # 5. Display the result
-            st.success(f'The predicted flight price is: ₹ {predicted_price}')
+            st.success(f'### The predicted flight price is: ₹ {predicted_price}')
+            if enable_flight_surge and surge_multiplier > 1.0:
+                surge_percentage = round((surge_multiplier - 1) * 100, 1)
+                st.warning(f'📈 **High Demand Alert:** {flight_active_users} users are currently viewing this route! Prices have surged by **{surge_percentage}%**.')
 
         except Exception as e:
             st.error(f"An error occurred during flight prediction: {e}")
@@ -231,6 +250,14 @@ def show_train_predictor():
         booking_month = st.slider('Booking Month', min_value=1, max_value=12, value=10, key='train_month')
         booking_day = st.slider('Booking Day of Week (0=Mon, 6=Sun)', min_value=0, max_value=6, value=1, key='train_day')
         booking_hour = st.slider('Booking Hour (0-23)', min_value=0, max_value=23, value=22, key='train_hour') 
+
+    st.divider()
+    st.subheader("🔥 Dynamic Demand Simulation (Surge Pricing)")
+    surge_col1, surge_col2 = st.columns(2)
+    with surge_col1:
+        enable_train_surge = st.checkbox("Enable Surge Pricing Mode", value=False, key="train_surge_cb")
+    with surge_col2:
+        train_active_users = st.slider("Active Users Booking This Route", min_value=10, max_value=1000, value=80, step=10, key="train_active_users")
 
     st.divider()
     if st.button('Predict Train Price', type="primary", use_container_width=True):
@@ -274,11 +301,23 @@ def show_train_predictor():
         try:
             # 2. Make the prediction (pipeline handles all preprocessing)
             prediction = train_pipeline.predict(input_data)
-            predicted_price = np.round(prediction[0], 2)
+            base_price = prediction[0]
+            
+            # --- SURGE PRICING LOGIC ---
+            surge_multiplier = 1.0
+            if enable_train_surge:
+                # Train prices might surge slightly less than flights
+                surge_multiplier += (train_active_users / 100) * 0.025
+                
+            predicted_price = np.round(base_price * surge_multiplier, 2)
 
             # 3. Display the result
-            st.success(f'The predicted train price is: ₹ {predicted_price}')
+            st.success(f'### The predicted train price is: ₹ {predicted_price}')
             st.caption(f"Based on a route from {from_stn_code} to {to_stn_code} (Distance: {distance} km, Duration: {duration} min).")
+            
+            if enable_train_surge and surge_multiplier > 1.0:
+                surge_percentage = round((surge_multiplier - 1) * 100, 1)
+                st.warning(f'📈 **High Demand Alert:** {train_active_users} users are currently viewing this route! Prices have surged by **{surge_percentage}%**.')
         
         except Exception as e:
             st.error(f"An error occurred during train prediction: {e}")
